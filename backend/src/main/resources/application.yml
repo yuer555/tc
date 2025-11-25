@@ -1,0 +1,143 @@
+spring:
+  application:
+    name: ai-delivery-system
+
+  # 允许Bean定义覆盖
+  main:
+    allow-bean-definition-overriding: true
+
+  # SQL脚本配置
+  sql:
+    init:
+      mode: never  # 禁用SQL初始化脚本
+
+  # 数据源配置
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:ai_delivery}?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true&autoReconnect=true&connectionInitSql=SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:rootpassword}
+    initialization-mode: never
+    hikari:
+      minimum-idle: 5
+      maximum-pool-size: 20
+      auto-commit: true
+      idle-timeout: 30000
+      pool-name: AiDeliveryHikariCP
+      max-lifetime: 1800000
+      connection-timeout: 30000
+
+  # Redis配置
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      database: ${REDIS_DATABASE:0}
+      lettuce:
+        pool:
+          max-active: 8
+          max-idle: 8
+          min-idle: 0
+          max-wait: -1ms
+      timeout: 3000ms
+
+  # JSON配置
+  jackson:
+    time-zone: GMT+8
+    date-format: yyyy-MM-DD HH:mm:ss
+    serialization:
+      write-dates-as-timestamps: false
+      indent-output: false
+    deserialization:
+      fail-on-unknown-properties: false
+    default-property-inclusion: non_null
+    encoding: UTF-8
+
+# MyBatis Plus配置
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+  global-config:
+    db-config:
+      logic-delete-field: deleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+      id-type: auto
+  type-aliases-package: com.aidelivery.infrastructure.persistence.entity
+
+# Server配置
+server:
+  port: ${SERVER_PORT:8080}
+  servlet:
+    context-path: /api
+    encoding:
+      charset: UTF-8
+      enabled: true
+      force: true
+  compression:
+    enabled: true
+    mime-types: application/json,application/xml,text/html,text/xml,text/plain
+
+# Logging配置
+logging:
+  level:
+    root: INFO
+    com.aidelivery: DEBUG
+    com.aidelivery.sdd: DEBUG
+    com.baomidou.mybatisplus: DEBUG
+  pattern:
+    console: '%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{50} - %msg%n'
+    file: '%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{50} - %msg%n'
+  file:
+    name: logs/ai-delivery-system.log
+    max-size: 10MB
+    max-history: 30
+
+# Springdoc OpenAPI配置
+springdoc:
+  api-docs:
+    enabled: true
+    path: /v3/api-docs
+  swagger-ui:
+    enabled: true
+    path: /swagger-ui.html
+    tags-sorter: alpha
+    operations-sorter: alpha
+  group-configs:
+    - group: 'default'
+      paths-to-match: '/**'
+      packages-to-scan: com.aidelivery.controller
+
+# 自定义配置
+ai-delivery:
+  # Node.js中间层服务配置
+  nodejs-service:
+    base-url: ${NODEJS_SERVICE_URL:http://localhost:3000}
+    timeout: 60000
+    connect-timeout: 5000
+
+  # SDD验证配置
+  sdd:
+    level: ${SDD_LEVEL:standard}  # basic | standard | strict
+    verification-enabled: ${SDD_VERIFICATION_ENABLED:true}
+    compile-time-check: ${SDD_COMPILE_TIME_CHECK:false}
+    runtime-check: ${SDD_RUNTIME_CHECK:true}
+    compliance-check-enabled: ${SDD_COMPLIANCE_CHECK_ENABLED:true}
+    save-violations: ${SDD_SAVE_VIOLATIONS:true}
+
+  # 工作流引擎配置
+  workflow:
+    async-enabled: ${WORKFLOW_ASYNC_ENABLED:true}
+    max-retry-times: ${WORKFLOW_MAX_RETRY:3}
+    retry-delay-ms: ${WORKFLOW_RETRY_DELAY:1000}
+    human-review-timeout-hours: ${WORKFLOW_REVIEW_TIMEOUT:24}
+
+  # AI服务配置
+  ai:
+    default-provider: ${AI_DEFAULT_PROVIDER:claude}
+    request-timeout: ${AI_REQUEST_TIMEOUT:120000}
+    max-retries: ${AI_MAX_RETRIES:3}
+    enable-cache: ${AI_ENABLE_CACHE:true}
+    cache-ttl-seconds: ${AI_CACHE_TTL:3600}

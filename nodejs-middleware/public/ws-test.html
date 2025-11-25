@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WebSocket AI 流式测试</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2em;
+            margin-bottom: 10px;
+        }
+
+        .status {
+            display: inline-block;
+            padding: 8px 16px;
+            border-radius: 20px;
+            background: rgba(255,255,255,0.2);
+            font-size: 0.9em;
+        }
+
+        .status.connected {
+            background: #10b981;
+        }
+
+        .status.disconnected {
+            background: #ef4444;
+        }
+
+        .main {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            padding: 30px;
+        }
+
+        .panel {
+            background: #f9fafb;
+            border-radius: 8px;
+            padding: 20px;
+        }
+
+        .panel h2 {
+            color: #374151;
+            margin-bottom: 15px;
+            font-size: 1.3em;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        label {
+            display: block;
+            color: #6b7280;
+            font-size: 0.9em;
+            margin-bottom: 5px;
+            font-weight: 500;
+        }
+
+        input, select {
+            width: 100%;
+            padding: 10px;
+            border: 2px solid #e5e7eb;
+            border-radius: 6px;
+            font-size: 1em;
+            transition: border-color 0.3s;
+        }
+
+        input:focus, select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        button {
+            width: 100%;
+            padding: 12px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 6px;
+            font-size: 1em;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+        }
+
+        button:disabled {
+            background: #9ca3af;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .output {
+            background: #1f2937;
+            color: #f3f4f6;
+            padding: 20px;
+            border-radius: 8px;
+            min-height: 400px;
+            max-height: 600px;
+            overflow-y: auto;
+            font-family: 'Courier New', monospace;
+            font-size: 0.9em;
+            line-height: 1.6;
+        }
+
+        .message {
+            margin-bottom: 10px;
+            padding: 8px;
+            border-radius: 4px;
+        }
+
+        .message.chunk {
+            background: rgba(16, 185, 129, 0.1);
+            border-left: 3px solid #10b981;
+        }
+
+        .message.complete {
+            background: rgba(59, 130, 246, 0.1);
+            border-left: 3px solid #3b82f6;
+        }
+
+        .message.error {
+            background: rgba(239, 68, 68, 0.1);
+            border-left: 3px solid #ef4444;
+        }
+
+        .timestamp {
+            color: #9ca3af;
+            font-size: 0.8em;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        .stat {
+            background: white;
+            padding: 15px;
+            border-radius: 6px;
+            text-align: center;
+        }
+
+        .stat-value {
+            font-size: 1.8em;
+            font-weight: bold;
+            color: #667eea;
+        }
+
+        .stat-label {
+            color: #6b7280;
+            font-size: 0.85em;
+            margin-top: 5px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🚀 AI 流式生成测试</h1>
+            <div class="status" id="status">未连接</div>
+        </div>
+
+        <div class="main">
+            <div class="panel">
+                <h2>连接设置</h2>
+                <div class="form-group">
+                    <label>WebSocket URL</label>
+                    <input type="text" id="wsUrl" value="ws://localhost:3000/ws/ai/prd/stream">
+                </div>
+                <button id="connectBtn" onclick="connect()">连接 WebSocket</button>
+
+                <h2 style="margin-top: 30px;">PRD 生成参数</h2>
+                <div class="form-group">
+                    <label>Idea ID</label>
+                    <input type="number" id="ideaId" value="1">
+                </div>
+                <div class="form-group">
+                    <label>Project ID</label>
+                    <input type="number" id="projectId" value="1">
+                </div>
+                <div class="form-group">
+                    <label>AI 模型</label>
+                    <select id="modelType">
+                        <option value="claude">Claude</option>
+                        <option value="openai">OpenAI</option>
+                    </select>
+                </div>
+                <button id="generateBtn" onclick="generatePRD()" disabled>生成 PRD</button>
+
+                <div class="stats">
+                    <div class="stat">
+                        <div class="stat-value" id="chunkCount">0</div>
+                        <div class="stat-label">接收块数</div>
+                    </div>
+                    <div class="stat">
+                        <div class="stat-value" id="totalChars">0</div>
+                        <div class="stat-label">总字符数</div>
+                    </div>
+                    <div class="stat">
+                        <div class="stat-value" id="tokens">0</div>
+                        <div class="stat-label">Token 使用</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="panel">
+                <h2>实时输出</h2>
+                <div class="output" id="output">
+                    <div class="message">等待连接...</div>
+                </div>
+                <button onclick="clearOutput()" style="margin-top: 10px; background: #6b7280;">清空输出</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let ws = null;
+        let chunkCount = 0;
+        let totalChars = 0;
+        let currentContent = '';
+
+        function connect() {
+            const url = document.getElementById('wsUrl').value;
+            const statusEl = document.getElementById('status');
+            const connectBtn = document.getElementById('connectBtn');
+            const generateBtn = document.getElementById('generateBtn');
+
+            addOutput('正在连接到 ' + url + '...', 'info');
+
+            ws = new WebSocket(url);
+
+            ws.onopen = () => {
+                statusEl.textContent = '已连接';
+                statusEl.className = 'status connected';
+                connectBtn.textContent = '断开连接';
+                connectBtn.onclick = disconnect;
+                generateBtn.disabled = false;
+                addOutput('WebSocket 连接成功!', 'complete');
+            };
+
+            ws.onmessage = (event) => {
+                try {
+                    const message = JSON.parse(event.data);
+                    handleMessage(message);
+                } catch (error) {
+                    addOutput('解析消息失败: ' + error.message, 'error');
+                }
+            };
+
+            ws.onerror = (error) => {
+                addOutput('WebSocket 错误: ' + error, 'error');
+            };
+
+            ws.onclose = () => {
+                statusEl.textContent = '已断开';
+                statusEl.className = 'status disconnected';
+                connectBtn.textContent = '连接 WebSocket';
+                connectBtn.onclick = connect;
+                generateBtn.disabled = true;
+                addOutput('WebSocket 连接关闭', 'info');
+            };
+        }
+
+        function disconnect() {
+            if (ws) {
+                ws.close();
+            }
+        }
+
+        function generatePRD() {
+            if (!ws || ws.readyState !== WebSocket.OPEN) {
+                alert('请先连接 WebSocket');
+                return;
+            }
+
+            const params = {
+                type: 'generate_prd',
+                data: {
+                    ideaId: parseInt(document.getElementById('ideaId').value),
+                    projectId: parseInt(document.getElementById('projectId').value),
+                    modelType: document.getElementById('modelType').value,
+                    requestId: 'req-' + Date.now()
+                }
+            };
+
+            // Reset stats
+            chunkCount = 0;
+            totalChars = 0;
+            currentContent = '';
+            updateStats();
+
+            addOutput('开始生成 PRD...', 'info');
+            ws.send(JSON.stringify(params));
+        }
+
+        function handleMessage(message) {
+            const { type, data, timestamp } = message;
+
+            switch (type) {
+                case 'stream':
+                    if (data.status === 'started') {
+                        addOutput('✨ ' + data.message, 'complete');
+                    } else if (data.content) {
+                        chunkCount++;
+                        totalChars += data.content.length;
+                        currentContent += data.content;
+                        updateStats();
+                        addOutput(data.content, 'chunk');
+                    }
+                    break;
+
+                case 'complete':
+                    if (data.connectionId) {
+                        addOutput('连接ID: ' + data.connectionId, 'info');
+                    } else if (data.tokensUsed) {
+                        document.getElementById('tokens').textContent = data.tokensUsed.total;
+                        addOutput('✅ 生成完成! Tokens: ' + data.tokensUsed.total, 'complete');
+                    }
+                    break;
+
+                case 'error':
+                    addOutput('❌ 错误: ' + data.error, 'error');
+                    break;
+
+                case 'pong':
+                    // Heartbeat response
+                    break;
+
+                default:
+                    addOutput('未知消息类型: ' + type, 'info');
+            }
+        }
+
+        function addOutput(text, type = 'chunk') {
+            const outputEl = document.getElementById('output');
+            const messageEl = document.createElement('div');
+            messageEl.className = 'message ' + type;
+
+            const timestamp = new Date().toLocaleTimeString();
+            messageEl.innerHTML = `
+                <span class="timestamp">[${timestamp}]</span> ${text}
+            `;
+
+            outputEl.appendChild(messageEl);
+            outputEl.scrollTop = outputEl.scrollHeight;
+        }
+
+        function clearOutput() {
+            document.getElementById('output').innerHTML = '';
+            chunkCount = 0;
+            totalChars = 0;
+            currentContent = '';
+            updateStats();
+        }
+
+        function updateStats() {
+            document.getElementById('chunkCount').textContent = chunkCount;
+            document.getElementById('totalChars').textContent = totalChars;
+        }
+
+        // Auto connect on load (optional)
+        // window.onload = connect;
+    </script>
+</body>
+</html>
